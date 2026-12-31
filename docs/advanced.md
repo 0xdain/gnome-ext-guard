@@ -1,8 +1,8 @@
 # Advanced guide
 
-Deep dive into compatibility rules, safety guarantees, snapshots, machine-readable
-output, packaging, and the optional pacman hook. For installation and everyday
-commands, start with the [README](../README.md).
+Technical details for compatibility checks, snapshots, machine-readable output,
+packaging, and the optional pacman hook. For installation and normal use, see the
+[README](../README.md).
 
 ## How compatibility is decided
 
@@ -64,12 +64,12 @@ before each disable and finalized after verification.
 
 Reconsiders **only** ledger entries created by `guard` or restore's safety filter:
 
-- installed metadata now supports the running family → enable and verify;
-- verified enabled → release the ledger entry;
-- enable command succeeded but verification failed → roll it back with `disable`
+- installed metadata now supports the running family: enable and verify;
+- verified enabled: release the ledger entry;
+- enable command succeeded but verification failed: roll it back with `disable`
   and keep it guarded;
-- no longer installed, or already enabled by the user → release the entry;
-- still incompatible → keep guarded and report EGO update availability when known.
+- no longer installed, or already enabled by the user: release the entry;
+- still incompatible: keep guarded and report EGO update availability when known.
 
 A crash after enabling but before saving the ledger is safe: the next `sync`
 observes the enabled state and releases the entry.
@@ -178,8 +178,8 @@ is exercised by the test suite.
 ## Distribution and releases
 
 - **Python package:** `python -m build` produces the sdist and wheel. The wheel
-  contains only the `gnome_ext_guard` package and distribution metadata — never
-  `contrib/`, `docs/`, `tests/`, hooks, or `PKGBUILD`.
+  contains only the `gnome_ext_guard` package and distribution metadata. It does
+  not contain `contrib/`, `docs/`, `tests/`, hooks, or `PKGBUILD`.
 - **Standalone zipapp:** `scripts/build-zipapp.sh` builds a reproducible,
   stdlib-only single-file executable at `dist/gnome-ext-guard` with a
   `#!/usr/bin/env python3` shebang. It verifies `--version` and `--help`; mark it
@@ -195,9 +195,9 @@ is exercised by the test suite.
 
 ## Optional pacman hook (example only)
 
-`contrib/gnome-ext-guard.hook` and `contrib/gnome-ext-guard-pacman` are inert
-examples. **Nothing in this project installs or enables them**, and the Python
-wheel does not contain `contrib/`.
+`contrib/gnome-ext-guard.hook` and `contrib/gnome-ext-guard-pacman` are examples
+only. **Nothing in this project installs or enables them**, and the Python wheel
+does not contain `contrib/`.
 
 Pacman hooks run as root, while this tool must use the logged-in user's session
 DBus, dconf, state directory, and Shell. The wrapper:
@@ -270,4 +270,4 @@ no `contrib/` files, hook, PKGBUILD, docs, or tests leak into the wheel.
 
 ## License
 
-MIT © 2026 Abdallah Ibrahim (0xdain). See [LICENSE](../LICENSE).
+MIT (c) 2026 Abdallah Ibrahim (0xdain). See [LICENSE](../LICENSE).

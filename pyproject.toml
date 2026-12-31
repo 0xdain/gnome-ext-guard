@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "gnome-ext-guard"
 version = "1.0.0"
-description = "Safely check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
+description = "Check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

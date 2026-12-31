@@ -4,96 +4,97 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/0xdain/gnome-ext-guard)](https://github.com/0xdain/gnome-ext-guard/releases)
 
-Keep your GNOME Shell extensions safe across major upgrades: check what will
-break, back up settings, pause only incompatible user extensions, then bring them
-back. Python 3.10+, zero dependencies, for Arch/CachyOS, Fedora, Ubuntu/Debian.
+GNOME updates break extensions. This tool checks compatibility against
+extensions.gnome.org, backs up settings, disables broken ones before updating,
+and turns them back on later. Works on Arch/CachyOS, Fedora, and Ubuntu/Debian;
+needs Python 3.10 or newer and no third-party packages.
 
 ![gnome-ext-guard check --target 52](docs/demo.png)
 
-*Real `check --target 52` output. Refresh the demo by saving a capture to `docs/demo.png`.*
+*Real `check --target 52` output. Save a new capture to `docs/demo.png` to refresh it.*
 
 ## Install
 
 ```sh
-# Recommended: isolated CLI install
+# pipx (isolated install)
 pipx install git+https://github.com/0xdain/gnome-ext-guard.git
-# Or with uv
+# uv
 uv tool install git+https://github.com/0xdain/gnome-ext-guard.git
-# Or standalone executable from Releases (needs only python3)
+# standalone executable from Releases (needs python3)
 mkdir -p ~/.local/bin
 curl -fLo ~/.local/bin/gnome-ext-guard \
   https://github.com/0xdain/gnome-ext-guard/releases/latest/download/gnome-ext-guard
-chmod +x ~/.local/bin/gnome-ext-guard
-# Make sure ~/.local/bin is on your PATH.
+chmod +x ~/.local/bin/gnome-ext-guard  # keep ~/.local/bin on your PATH
 ```
 
 **Arch Linux:** [`contrib/PKGBUILD`](contrib/PKGBUILD) is a manually maintained
-template using standard Python packaging. Fill in its `TODO` tag/SHA-256 with
-`updpkgsums`; no AUR package is published yet.
+template using standard Python packaging. Fill in its `TODO` tag and SHA-256 with
+`updpkgsums`; there is no AUR package yet.
 
-Run `gnome-ext-guard` with no arguments for a friendly quick start.
+Run `gnome-ext-guard` with no arguments to see your GNOME version, extension
+count, and main commands.
 
 ## 3-Command workflow
 
-### 1. Check what will work
+### 1. Check compatibility
 
 ```sh
-gnome-ext-guard check              # uses a pending pacman gnome-shell update, or the running Shell
-gnome-ext-guard check --target 52  # check a specific future version on any distro
+gnome-ext-guard check              # pending pacman gnome-shell update, or the running Shell
+gnome-ext-guard check --target 52  # check a specific version
 ```
 
 `check` exits `1` when an enabled user extension needs attention. Add `--json`
 for scripts.
 
-### 2. Back up and pause incompatible extensions
+### 2. Back up and disable broken extensions
 
 ```sh
-gnome-ext-guard guard --target 52 --dry-run   # preview; changes nothing
-gnome-ext-guard guard --target 52             # back up first, then pause safely
+gnome-ext-guard guard --target 52 --dry-run   # preview only
+gnome-ext-guard guard --target 52             # save a snapshot, then disable
 ```
 
-On Arch/CachyOS, a pending `gnome-shell` update is detected automatically, so
-`gnome-ext-guard guard` works without `--target`. Only enabled **user**
-extensions are paused; system and already-disabled extensions are untouched.
+On Arch/CachyOS a pending `gnome-shell` update is detected automatically, so
+`gnome-ext-guard guard` works without `--target`. Only enabled user extensions
+are touched; system and already-disabled extensions are left alone.
 
-### 3. Bring them back after updating
+### 3. Re-enable them after updating
 
 ```sh
-gnome-ext-guard sync --dry-run   # see what is ready
-gnome-ext-guard sync             # re-enable guarded extensions that now support GNOME
+gnome-ext-guard sync --dry-run   # preview
+gnome-ext-guard sync             # re-enable extensions that now support GNOME
 ```
 
-### Snapshots and rollback
+### Snapshots and restore
 
 ```sh
-gnome-ext-guard snapshots                    # list backups, newest first
-gnome-ext-guard restore --dry-run            # preview restoring the latest snapshot
-gnome-ext-guard restore                      # restore latest (saves a pre-restore backup first)
-gnome-ext-guard restore <snapshot-id>        # restore a specific snapshot from `snapshots`
+gnome-ext-guard snapshots                 # list snapshots, newest first
+gnome-ext-guard restore --dry-run         # preview the latest restore
+gnome-ext-guard restore                   # restore latest (backs up current state first)
+gnome-ext-guard restore <snapshot-id>     # restore a specific snapshot
 ```
 
-Every backup is checksummed. `restore` never re-enables a user extension that is
+Snapshots are checksummed. `restore` will not re-enable a user extension that is
 incompatible with the running GNOME Shell; `sync` can enable it later.
 
 ## Uninstall
 
 ```sh
-pipx uninstall gnome-ext-guard       # pipx install
-uv tool uninstall gnome-ext-guard    # uv install
-rm -f ~/.local/bin/gnome-ext-guard   # standalone executable
+pipx uninstall gnome-ext-guard
+uv tool uninstall gnome-ext-guard
+rm -f ~/.local/bin/gnome-ext-guard
 rm -rf ~/.local/state/gnome-ext-guard  # optional: remove snapshots and guard state
 ```
 
-## Learn more
+## More details
 
-- [`docs/advanced.md`](docs/advanced.md) — safety model, state layout, exit codes,
-  JSON details, release/zipapp builds, packaging, and optional pacman hook security.
-- [`docs/check-output.schema.json`](docs/check-output.schema.json) — JSON schema
-  for `check --json`.
-- [`contrib/PKGBUILD`](contrib/PKGBUILD) — Arch packaging template.
-- `contrib/gnome-ext-guard.hook` and `contrib/gnome-ext-guard-pacman` — opt-in
-  examples only; nothing installs or enables them automatically.
+- [`docs/advanced.md`](docs/advanced.md): safety model, state, exit codes, JSON, builds,
+  packaging, and the optional pacman hook.
+- [`docs/check-output.schema.json`](docs/check-output.schema.json): JSON schema for `check --json`.
+- [`contrib/PKGBUILD`](contrib/PKGBUILD): Arch packaging template. The hook and wrapper
+  examples in `contrib/` are manual only; nothing installs them automatically.
 
 ## License
 
-MIT © 2026 Abdallah Ibrahim (0xdain). See [LICENSE](LICENSE).
+Built with AI assistance and tested live on GNOME Shell 51.2.
+
+MIT (c) 2026 Abdallah Ibrahim (0xdain). See [LICENSE](LICENSE).

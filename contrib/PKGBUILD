@@ -11,7 +11,7 @@
 pkgname=gnome-ext-guard
 pkgver=1.0.0
 pkgrel=1
-pkgdesc="Safely check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
+pkgdesc="Check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
 arch=('any')
 url="https://github.com/0xdain/gnome-ext-guard"
 license=('MIT')
