@@ -1,0 +1,170 @@
+#!/bin/sh
+# EXAMPLE ONLY - never installed or enabled automatically.
+#
+# Pacman hooks run as root, but gnome-ext-guard must use the logged-in user's
+# session D-Bus, dconf database, state directory, and GNOME Shell. This wrapper
+# runs guard as that user with an explicit future target, a bounded timeout,
+# and a fail-open exit status so a failed guard cannot block an upgrade.
+#
+# Security properties:
+# - Configuration is compiled in below; environment overrides are ignored so a
+#   caller cannot redirect a root-run hook via exported variables.
+# - PATH is fixed before any helper lookup; only root-owned system directories
+#   are searched. The child gets a clean environment (`env -i`) and a fixed PATH.
+# - The configured account must be a non-root local user resolved via getent.
+# - GUARD_BIN is resolved and must be a root-owned executable regular file that
+#   is not group/world-writable. A non-root-owned or unsafe binary is refused
+#   with a warning on stderr (visible in pacman's hook output/log).
+# - Privileges are dropped with runuser; no shell evaluates user input.
+# - All values passed to commands are quoted, and an exit/signal trap plus the
+#   final `exit 0` guarantee a fail-open exit.
+#
+# Residual risk (example, not a security boundary):
+# - Root can modify this wrapper and the hook. Keep both root-owned and 0644
+#   (hook) / 0755 (wrapper), and never install them from an untrusted location.
+# - The wrapper runs the user's own gnome-ext-guard as that user; a compromised
+#   user account can of course alter that user's extensions and guard state.
+# - No action is taken unless the user already has a live session bus.
+# - Pacman pre-transaction hooks are synchronous: a healthy session can delay
+#   the upgrade by up to ~25 seconds (20s timeout + 5s kill grace). It never
+#   aborts the transaction.
+# - GUARD_TARGET must be reviewed manually for every major GNOME upgrade.
+
+# Fixed safe search path for root-side helper tools.
+PATH=/usr/bin:/bin
+LC_ALL=C
+export PATH LC_ALL
+
+# --- edit these three values; environment overrides are ignored ---
+GUARD_USER="your-username"
+GUARD_TARGET="52"
+GUARD_BIN="/usr/bin/gnome-ext-guard"
+# ------------------------------------------------------------------
+
+# Guarantee exit status 0 for normal/error exits and HUP/INT/TERM after this point.
+trap 'exit 0' 0 1 2 15
+
+warn() {
+    printf '%s\n' "gnome-ext-guard pacman wrapper: $*" >&2
+}
+
+# Only the pacman hook (running as root) should execute the privilege-drop path.
+[ "$(id -u)" -eq 0 ] || exit 0
+
+case "$GUARD_USER" in
+    ""|"your-username") exit 0 ;;
+    [A-Za-z_]*) ;;
+    *)
+        warn "invalid GUARD_USER; refusing to run"
+        exit 0
+        ;;
+esac
+case "$GUARD_USER" in
+    *[!A-Za-z0-9_.-]*)
+        warn "invalid GUARD_USER; refusing to run"
+        exit 0
+        ;;
+esac
+
+case "$GUARD_TARGET" in
+    ""|*[!0-9.]*|.*|*.|*..*)
+        warn "invalid GUARD_TARGET in example wrapper; refusing to run"
+        exit 0
+        ;;
+esac
+
+case "$GUARD_BIN" in
+    /*) ;;
+    *)
+        warn "GUARD_BIN must be an absolute path; refusing to run"
+        exit 0
+        ;;
+esac
+if ! RESOLVED_BIN="$(readlink -f -- "$GUARD_BIN" 2>/dev/null)"; then
+    warn "cannot resolve GUARD_BIN: $GUARD_BIN"
+    exit 0
+fi
+if [ ! -f "$RESOLVED_BIN" ] || [ ! -x "$RESOLVED_BIN" ]; then
+    warn "GUARD_BIN is not an executable regular file: $GUARD_BIN"
+    exit 0
+fi
+
+if ! BIN_OWNER="$(stat -c '%u' -- "$RESOLVED_BIN" 2>/dev/null)"; then
+    warn "cannot inspect ownership of GUARD_BIN: $RESOLVED_BIN"
+    exit 0
+fi
+if [ "$BIN_OWNER" != "0" ]; then
+    warn "refusing non-root-owned binary $RESOLVED_BIN (uid $BIN_OWNER); install gnome-ext-guard system-wide as root"
+    exit 0
+fi
+if ! BIN_GROUP_OR_WORLD_WRITABLE="$(find "$RESOLVED_BIN" -maxdepth 0 -perm /022 -print 2>/dev/null)"; then
+    warn "cannot inspect permissions of GUARD_BIN: $RESOLVED_BIN"
+    exit 0
+fi
+if [ -n "$BIN_GROUP_OR_WORLD_WRITABLE" ]; then
+    warn "refusing group/world-writable binary $RESOLVED_BIN; fix its permissions"
+    exit 0
+fi
+
+if ! RUNUSER_BIN="$(command -v runuser 2>/dev/null)"; then
+    warn "runuser is not available; skipping guard"
+    exit 0
+fi
+if ! TIMEOUT_BIN="$(command -v timeout 2>/dev/null)"; then
+    warn "timeout is not available; skipping guard"
+    exit 0
+fi
+ENV_BIN="/usr/bin/env"
+if [ ! -x "$ENV_BIN" ]; then
+    warn "/usr/bin/env is not available; skipping guard"
+    exit 0
+fi
+
+if ! PASSWD_ENTRY="$(getent passwd "$GUARD_USER" 2>/dev/null)"; then
+    warn "configured GUARD_USER was not found: $GUARD_USER"
+    exit 0
+fi
+GUARD_UID="$(printf '%s\n' "$PASSWD_ENTRY" | cut -d: -f3)"
+GUARD_HOME="$(printf '%s\n' "$PASSWD_ENTRY" | cut -d: -f6)"
+case "$GUARD_UID" in
+    ""|*[!0-9]*)
+        warn "could not resolve a numeric UID for GUARD_USER"
+        exit 0
+        ;;
+esac
+if [ "$GUARD_UID" -eq 0 ]; then
+    warn "refusing to run guard as the root account"
+    exit 0
+fi
+case "$GUARD_HOME" in
+    /*) ;;
+    *)
+        warn "resolved home directory for GUARD_USER is not absolute"
+        exit 0
+        ;;
+esac
+
+RUNTIME_DIR="/run/user/$GUARD_UID"
+# Only act when that user has a live session bus (normally a graphical login).
+if [ ! -d "$RUNTIME_DIR" ] || [ ! -S "$RUNTIME_DIR/bus" ]; then
+    exit 0
+fi
+
+"$TIMEOUT_BIN" --kill-after=5s 20s "$RUNUSER_BIN" -u "$GUARD_USER" -- \
+    "$ENV_BIN" -i \
+        HOME="$GUARD_HOME" \
+        USER="$GUARD_USER" \
+        LOGNAME="$GUARD_USER" \
+        LANG="C.UTF-8" \
+        XDG_RUNTIME_DIR="$RUNTIME_DIR" \
+        DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME_DIR/bus" \
+        XDG_CONFIG_HOME="$GUARD_HOME/.config" \
+        XDG_STATE_HOME="$GUARD_HOME/.local/state" \
+        XDG_DATA_HOME="$GUARD_HOME/.local/share" \
+        XDG_DATA_DIRS="/usr/local/share:/usr/share" \
+        PATH="/usr/bin:/bin" \
+        "$RESOLVED_BIN" guard --target "$GUARD_TARGET" \
+    >/dev/null 2>&1 || true
+
+# Non-fatal by design: never abort or delay more than the timeout above.
+exit 0

@@ -1,0 +1,60 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gnome-ext-guard"
+version = "1.0.0"
+description = "Safely check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+  { name = "Abdallah Ibrahim (0xdain)" },
+]
+maintainers = [
+  { name = "Abdallah Ibrahim (0xdain)" },
+]
+keywords = ["gnome", "gnome-shell", "extensions", "linux", "cli", "upgrade"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Desktop Environment :: Gnome",
+  "Topic :: System :: Systems Administration",
+  "Topic :: Utilities",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/0xdain/gnome-ext-guard"
+Repository = "https://github.com/0xdain/gnome-ext-guard"
+Issues = "https://github.com/0xdain/gnome-ext-guard/issues"
+
+[project.optional-dependencies]
+dev = [
+  "build>=1.2",
+  "ruff>=0.9",
+]
+
+[project.scripts]
+gnome-ext-guard = "gnome_ext_guard.cli:entrypoint"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["RUF001", "RUF002", "RUF003"]

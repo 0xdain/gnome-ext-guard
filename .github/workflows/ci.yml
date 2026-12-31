@@ -1,0 +1,119 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Run unit tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: Byte-compile sources and tests
+        run: python -m compileall -q src tests
+
+  lint:
+    name: Lint, schema, and shell syntax
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Ruff
+        run: python -m pip install ruff==0.17.8
+      - name: Ruff lint
+        run: ruff check src tests
+      - name: Ruff format check
+        run: ruff format --check src tests
+      - name: Validate JSON schema syntax
+        run: python -m json.tool docs/check-output.schema.json >/dev/null
+      - name: Example pacman wrapper syntax
+        run: |
+          sh -n contrib/gnome-ext-guard-pacman
+          bash -n contrib/gnome-ext-guard-pacman
+      - name: ShellCheck example wrapper when available
+        run: |
+          if command -v shellcheck >/dev/null 2>&1; then
+            shellcheck contrib/gnome-ext-guard-pacman
+          else
+            echo "shellcheck is not installed on this runner; static shell tests still run"
+          fi
+
+  build:
+    name: Build and install smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install build frontend
+        run: python -m pip install build
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Install wheel and invoke CLI
+        run: |
+          python -m venv /tmp/gnome-ext-guard-smoke
+          /tmp/gnome-ext-guard-smoke/bin/python -m pip install dist/*.whl
+          test "$(/tmp/gnome-ext-guard-smoke/bin/gnome-ext-guard --version)" = "gnome-ext-guard 1.0.0"
+          /tmp/gnome-ext-guard-smoke/bin/gnome-ext-guard --help >/dev/null
+          /tmp/gnome-ext-guard-smoke/bin/gnome-ext-guard check --help >/dev/null
+          /tmp/gnome-ext-guard-smoke/bin/python - <<'PY'
+          from importlib.metadata import requires, version
+
+          assert version("gnome-ext-guard") == "1.0.0"
+          runtime_requirements = [
+              requirement
+              for requirement in (requires("gnome-ext-guard") or [])
+              if "extra ==" not in requirement and "extra==" not in requirement
+          ]
+          assert not runtime_requirements, runtime_requirements
+          print("installed wheel metadata OK: version 1.0.0, zero runtime dependencies")
+          PY
+      - name: Verify archive contents
+        run: |
+          python - <<'PY'
+          import glob
+          import tarfile
+          import zipfile
+
+          wheel = glob.glob("dist/*.whl")[0]
+          wheel_names = zipfile.ZipFile(wheel).namelist()
+          forbidden = ("contrib/", "tests/", "docs/")
+          assert not any(
+              name.startswith(forbidden) or name.endswith((".hook", "PKGBUILD"))
+              for name in wheel_names
+          ), wheel_names
+          assert all(not name.startswith("/") and ".." not in name.split("/") for name in wheel_names)
+          print(f"wheel clean: {len(wheel_names)} entries, no contrib/PKGBUILD/tests/docs")
+
+          sdist = glob.glob("dist/*.tar.gz")[0]
+          sdist_names = tarfile.open(sdist).getnames()
+          for required in (
+              "contrib/gnome-ext-guard.hook",
+              "contrib/gnome-ext-guard-pacman",
+              "contrib/PKGBUILD",
+              "docs/check-output.schema.json",
+              "tests/test_schema.py",
+          ):
+              assert any(name.endswith(required) for name in sdist_names), required
+          print(f"sdist complete: includes examples, PKGBUILD, schema, and tests")
+          PY

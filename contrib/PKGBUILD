@@ -1,0 +1,40 @@
+# Maintainer: Abdallah Ibrahim (0xdain)
+#
+# TEMPLATE ONLY - not ready for AUR submission until the v1.0.0 tag exists.
+# TODO: push the v1.0.0 tag, then run `updpkgsums` in this directory and
+# TODO: replace the SKIP checksum below with the real SHA-256.
+#
+# This package installs only the Python wheel, README, license, and JSON schema.
+# It never installs contrib/gnome-ext-guard.hook or the pacman wrapper; those
+# remain manual, opt-in examples in the source tree.
+
+pkgname=gnome-ext-guard
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Safely check, back up, disable, and re-enable GNOME Shell extensions around upgrades"
+arch=('any')
+url="https://github.com/0xdain/gnome-ext-guard"
+license=('MIT')
+depends=('python')
+makedepends=('python-build' 'python-installer' 'python-wheel' 'python-setuptools')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')  # TODO: replace via `updpkgsums` once v1.0.0 is tagged.
+
+build() {
+  cd "$srcdir/$pkgname-$pkgver"
+  python -m build --wheel --no-isolation
+}
+
+check() {
+  cd "$srcdir/$pkgname-$pkgver"
+  PYTHONPATH="$PWD/src" python -m unittest discover -s tests -v
+}
+
+package() {
+  cd "$srcdir/$pkgname-$pkgver"
+  python -m installer --destdir="$pkgdir" dist/*.whl
+  install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 docs/check-output.schema.json \
+    "$pkgdir/usr/share/doc/$pkgname/check-output.schema.json"
+}

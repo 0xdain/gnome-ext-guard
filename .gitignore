@@ -1,0 +1,43 @@
+# Python build/test artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.coverage
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Backups and editor/OS clutter
+*.bak
+*.orig
+*.rej
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Secrets and credentials (never commit these)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.secret
+*.secrets
+*.token
+*.tokens
+.netrc
+.pypirc
+.npmrc
+credentials*.json
+service-account*.json
+id_rsa*
+id_ed25519*
+secrets/
+.secrets/

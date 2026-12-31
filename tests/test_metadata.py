@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+import re
+import unittest
+from pathlib import Path
+
+from gnome_ext_guard import __version__
+
+ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY = "https://github.com/0xdain/gnome-ext-guard"
+
+
+class ReleaseMetadataTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+
+    def test_version_is_consistent_across_release_artifacts(self) -> None:
+        self.assertEqual(__version__, "1.0.0")
+        self.assertIn('version = "1.0.0"', self.pyproject)
+        pkgbuild = (ROOT / "contrib" / "PKGBUILD").read_text(encoding="utf-8")
+        self.assertIn("pkgver=1.0.0", pkgbuild)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(REPOSITORY, readme)
+
+    def test_license_credits_author(self) -> None:
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertTrue(license_text.startswith("MIT License\n"))
+        self.assertIn("Copyright (c) 2026 Abdallah Ibrahim (0xdain)", license_text)
+        self.assertIn('license = "MIT"', self.pyproject)
+        self.assertIn('license-files = ["LICENSE"]', self.pyproject)
+
+    def test_pyproject_public_metadata_and_zero_runtime_dependencies(self) -> None:
+        self.assertIn('requires-python = ">=3.10"', self.pyproject)
+        self.assertIn("dependencies = []", self.pyproject)
+        self.assertIn(f'Homepage = "{REPOSITORY}"', self.pyproject)
+        self.assertIn(f'Repository = "{REPOSITORY}"', self.pyproject)
+        self.assertIn(f'Issues = "{REPOSITORY}/issues"', self.pyproject)
+        self.assertIn('{ name = "Abdallah Ibrahim (0xdain)" }', self.pyproject)
+        self.assertIn('gnome-ext-guard = "gnome_ext_guard.cli:entrypoint"', self.pyproject)
+        self.assertNotIn("License :: OSI Approved", self.pyproject)
+
+    def test_readme_has_ci_and_license_badges_and_demo_placeholder(self) -> None:
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("actions/workflows/ci.yml/badge.svg", readme)
+        self.assertIn("License: MIT", readme)
+        self.assertIn("docs/demo.png", readme)
+        self.assertIn("Exit codes", readme)
+        self.assertIn("Optional pacman hook (example only)", readme)
+
+    def test_gitignore_excludes_build_outputs_backups_and_secrets(self) -> None:
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
+        for pattern in (
+            ".venv/",
+            "dist/",
+            "build/",
+            "*.egg-info/",
+            "__pycache__/",
+            ".ruff_cache/",
+            "*.bak",
+            ".env",
+            ".env.*",
+            "*.pem",
+            "*.key",
+            "*.token",
+            "*.tokens",
+            ".netrc",
+            ".pypirc",
+            "secrets/",
+        ):
+            with self.subTest(pattern=pattern):
+                self.assertIn(pattern, ignore)
+
+    def test_no_personal_absolute_paths_in_public_files(self) -> None:
+        public_files = [
+            ROOT / "README.md",
+            ROOT / "pyproject.toml",
+            ROOT / "MANIFEST.in",
+            ROOT / "docs" / "check-output.schema.json",
+            ROOT / "contrib" / "PKGBUILD",
+            ROOT / "contrib" / "gnome-ext-guard.hook",
+            ROOT / "contrib" / "gnome-ext-guard-pacman",
+            *sorted((ROOT / "src").rglob("*.py")),
+        ]
+        forbidden = re.compile(r"/home/|/Users/|0xdain@|BEGIN [A-Z ]*PRIVATE KEY")
+        for path in public_files:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(path=path.relative_to(ROOT)):
+                self.assertIsNone(forbidden.search(text))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,25 @@
+{
+  "uuid": "dash-to-dock@micxgx.gmail.com",
+  "name": "Dash to Dock",
+  "creator": "michele_g",
+  "creator_url": "/accounts/profile/michele_g",
+  "pk": 307,
+  "description": "A dock for the GNOME Shell.",
+  "link": "/extension/307/dash-to-dock/",
+  "icon": "/extension-data/icons/icon_307_2.png",
+  "screenshot": "/extension-data/screenshots/screenshot_307_90H8hVD.jpg",
+  "shell_version_map": {
+    "3.36": {"pk": 19642, "version": 69},
+    "3.38": {"pk": 19642, "version": 69},
+    "45": {"pk": 79422, "version": 111},
+    "46": {"pk": 79422, "version": 111},
+    "47": {"pk": 79422, "version": 111},
+    "48": {"pk": 79422, "version": 111},
+    "49": {"pk": 79422, "version": 111},
+    "50": {"pk": 79422, "version": 111},
+    "51": {"pk": 79422, "version": 111}
+  },
+  "downloads": 12767449,
+  "url": "https://ubuntu.github.io/dash-to-dock/",
+  "donation_urls": []
+}

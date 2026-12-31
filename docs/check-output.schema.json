@@ -1,0 +1,154 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "gnome-ext-guard check --json output",
+  "description": "Stable machine-readable report emitted by `gnome-ext-guard check --json` (schema_version 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "generated_at",
+    "running",
+    "pending_upgrade",
+    "pacman",
+    "target",
+    "live_state",
+    "version_validation",
+    "extensions",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "generated_at": {"type": "string", "format": "date-time"},
+    "running": {"$ref": "#/$defs/shell"},
+    "pending_upgrade": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["package", "from", "to", "target_family"],
+      "properties": {
+        "package": {"type": "string"},
+        "from": {"type": "string"},
+        "to": {"type": "string"},
+        "target_family": {"type": ["string", "null"]}
+      }
+    },
+    "pacman": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "error"],
+      "properties": {
+        "available": {"type": "boolean"},
+        "error": {"type": ["string", "null"]}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["family", "source"],
+      "properties": {
+        "family": {"type": "string"},
+        "source": {"enum": ["explicit", "pacman", "running"]}
+      }
+    },
+    "live_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["available", "detail"],
+      "properties": {
+        "available": {"type": "boolean"},
+        "detail": {"type": ["string", "null"]}
+      }
+    },
+    "version_validation": {
+      "description": "State of org.gnome.shell disable-extension-version-validation. disabled is null when dconf could not be read or parsed; an unset key means false.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["disabled", "detail"],
+      "properties": {
+        "disabled": {"type": ["boolean", "null"]},
+        "detail": {"type": ["string", "null"]}
+      }
+    },
+    "extensions": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/extension"}
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "total",
+        "user",
+        "system",
+        "compatible",
+        "update_available",
+        "incompatible",
+        "unknown",
+        "guarded",
+        "findings"
+      ],
+      "properties": {
+        "total": {"type": "integer", "minimum": 0},
+        "user": {"type": "integer", "minimum": 0},
+        "system": {"type": "integer", "minimum": 0},
+        "compatible": {"type": "integer", "minimum": 0},
+        "update_available": {"type": "integer", "minimum": 0},
+        "incompatible": {"type": "integer", "minimum": 0},
+        "unknown": {"type": "integer", "minimum": 0},
+        "guarded": {"type": "integer", "minimum": 0},
+        "findings": {"type": "integer", "minimum": 0}
+      }
+    }
+  },
+  "$defs": {
+    "shell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "family"],
+      "properties": {
+        "version": {"type": "string"},
+        "family": {"type": "string"}
+      }
+    },
+    "ego": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "version", "pk", "detail"],
+      "properties": {
+        "state": {"enum": ["compatible", "incompatible", "unlisted", "unavailable", "not_checked"]},
+        "version": {"type": ["integer", "null"]},
+        "pk": {"type": ["integer", "null"]},
+        "detail": {"type": ["string", "null"]}
+      }
+    },
+    "extension": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "uuid",
+        "name",
+        "source",
+        "version",
+        "shell_versions",
+        "local_supports_target",
+        "ego",
+        "status",
+        "enabled",
+        "guarded",
+        "metadata_error"
+      ],
+      "properties": {
+        "uuid": {"type": "string"},
+        "name": {"type": "string"},
+        "source": {"enum": ["user", "system"]},
+        "version": {"type": ["string", "null"]},
+        "shell_versions": {"type": "array", "items": {"type": "string"}},
+        "local_supports_target": {"type": ["boolean", "null"]},
+        "ego": {"$ref": "#/$defs/ego"},
+        "status": {"enum": ["compatible", "update_available", "incompatible", "unknown"]},
+        "enabled": {"type": ["boolean", "null"]},
+        "guarded": {"type": "boolean"},
+        "metadata_error": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

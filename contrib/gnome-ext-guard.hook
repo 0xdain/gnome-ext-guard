@@ -1,0 +1,27 @@
+# EXAMPLE ONLY - this hook is never installed or enabled automatically.
+#
+# To use it:
+#   1. Review and edit contrib/gnome-ext-guard-pacman, especially GUARD_USER
+#      and GUARD_TARGET for the next GNOME release.
+#   2. Install the wrapper as root:root, mode 0755, at
+#      /usr/local/libexec/gnome-ext-guard-pacman.
+#   3. Install gnome-ext-guard system-wide so the binary is root-owned, not
+#      group/world-writable (the wrapper refuses user-owned binaries).
+#   4. Copy this file as root:root, mode 0644, to
+#      /etc/pacman.d/hooks/gnome-ext-guard.hook.
+#   5. Test with `gnome-ext-guard check` and `guard --dry-run` first.
+#
+# Pacman pre-transaction hooks are synchronous. The wrapper therefore drops
+# privileges to the configured desktop user, uses a bounded timeout, and
+# always exits 0 so a guard failure can never block a package upgrade.
+
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = gnome-shell
+
+[Action]
+Description = Back up and guard GNOME extensions before upgrading gnome-shell (example)
+When = PreTransaction
+Exec = /usr/local/libexec/gnome-ext-guard-pacman
+AbortOnFail = No
