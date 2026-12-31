@@ -39,13 +39,62 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertIn('gnome-ext-guard = "gnome_ext_guard.cli:entrypoint"', self.pyproject)
         self.assertNotIn("License :: OSI Approved", self.pyproject)
 
-    def test_readme_has_ci_and_license_badges_and_demo_placeholder(self) -> None:
-        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    def test_readme_is_user_friendly_and_links_advanced_docs(self) -> None:
+        readme_path = ROOT / "README.md"
+        readme = readme_path.read_text(encoding="utf-8")
+        self.assertGreaterEqual(len(readme.splitlines()), 80)
+        self.assertLessEqual(len(readme.splitlines()), 100)
         self.assertIn("actions/workflows/ci.yml/badge.svg", readme)
         self.assertIn("License: MIT", readme)
-        self.assertIn("docs/demo.png", readme)
-        self.assertIn("Exit codes", readme)
-        self.assertIn("Optional pacman hook (example only)", readme)
+        self.assertIn("img.shields.io/github/v/release/0xdain/gnome-ext-guard", readme)
+        self.assertIn("![gnome-ext-guard check --target 52](docs/demo.png)", readme)
+        self.assertIn("pipx install git+https://github.com/0xdain/gnome-ext-guard.git", readme)
+        self.assertIn("uv tool install git+https://github.com/0xdain/gnome-ext-guard.git", readme)
+        self.assertIn("## 3-Command workflow", readme)
+        self.assertIn("gnome-ext-guard snapshots", readme)
+        self.assertIn("gnome-ext-guard restore", readme)
+        self.assertIn("## Uninstall", readme)
+        self.assertIn("docs/advanced.md", readme)
+
+        advanced = (ROOT / "docs" / "advanced.md").read_text(encoding="utf-8")
+        for topic in (
+            "Safety model",
+            "State and backup format",
+            "Exit codes",
+            "JSON output schema",
+            "Optional pacman hook (example only)",
+            "Residual risk",
+        ):
+            with self.subTest(topic=topic):
+                self.assertIn(topic, advanced)
+
+    def test_demo_screenshot_exists_and_is_embedded(self) -> None:
+        demo = ROOT / "docs" / "demo.png"
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertTrue(demo.is_file())
+        self.assertGreater(demo.stat().st_size, 10_000)
+        self.assertEqual(demo.read_bytes()[:8], b"\x89PNG\r\n\x1a\n")
+        self.assertIn("![gnome-ext-guard check --target 52](docs/demo.png)", readme)
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertNotIn("docs/", ignore)
+        self.assertNotIn("*.png", ignore)
+
+    def test_release_workflow_builds_and_publishes_all_artifacts(self) -> None:
+        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+        for expected in (
+            '      - "v*"',
+            "contents: write",
+            "python -m unittest discover",
+            "python -m build",
+            "scripts/build-zipapp.sh",
+            "SHA256SUMS",
+            "gh release create",
+            "gnome-ext-guard",
+            "gnome_ext_guard-*.whl",
+            "gnome_ext_guard-*.tar.gz",
+        ):
+            with self.subTest(expected=expected):
+                self.assertIn(expected, workflow)
 
     def test_gitignore_excludes_build_outputs_backups_and_secrets(self) -> None:
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -75,10 +124,14 @@ class ReleaseMetadataTests(unittest.TestCase):
             ROOT / "README.md",
             ROOT / "pyproject.toml",
             ROOT / "MANIFEST.in",
+            ROOT / "docs" / "advanced.md",
             ROOT / "docs" / "check-output.schema.json",
             ROOT / "contrib" / "PKGBUILD",
             ROOT / "contrib" / "gnome-ext-guard.hook",
             ROOT / "contrib" / "gnome-ext-guard-pacman",
+            ROOT / "scripts" / "build-zipapp.sh",
+            ROOT / ".github" / "workflows" / "ci.yml",
+            ROOT / ".github" / "workflows" / "release.yml",
             *sorted((ROOT / "src").rglob("*.py")),
         ]
         forbidden = re.compile(r"/home/|/Users/|0xdain@|BEGIN [A-Z ]*PRIVATE KEY")

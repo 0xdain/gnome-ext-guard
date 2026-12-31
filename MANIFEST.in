@@ -1,5 +1,8 @@
 include LICENSE
 include README.md
-recursive-include docs *.json *.md
+include .gitignore
+recursive-include docs *.json *.md *.png
 recursive-include contrib *
+recursive-include scripts *.sh
+recursive-include .github *.yml
 recursive-include tests *.py *.json

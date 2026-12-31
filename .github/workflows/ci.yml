@@ -45,10 +45,13 @@ jobs:
         run: ruff format --check src tests
       - name: Validate JSON schema syntax
         run: python -m json.tool docs/check-output.schema.json >/dev/null
-      - name: Example pacman wrapper syntax
+      - name: Shell script syntax
         run: |
           sh -n contrib/gnome-ext-guard-pacman
           bash -n contrib/gnome-ext-guard-pacman
+          bash -n contrib/PKGBUILD
+          bash -n scripts/build-zipapp.sh
+          sh -n scripts/build-zipapp.sh
       - name: ShellCheck example wrapper when available
         run: |
           if command -v shellcheck >/dev/null 2>&1; then
@@ -99,7 +102,7 @@ jobs:
           wheel_names = zipfile.ZipFile(wheel).namelist()
           forbidden = ("contrib/", "tests/", "docs/")
           assert not any(
-              name.startswith(forbidden) or name.endswith((".hook", "PKGBUILD"))
+              name.startswith(forbidden) or name.endswith((".hook", "PKGBUILD", ".png"))
               for name in wheel_names
           ), wheel_names
           assert all(not name.startswith("/") and ".." not in name.split("/") for name in wheel_names)
@@ -111,7 +114,11 @@ jobs:
               "contrib/gnome-ext-guard.hook",
               "contrib/gnome-ext-guard-pacman",
               "contrib/PKGBUILD",
+              "docs/advanced.md",
               "docs/check-output.schema.json",
+              "docs/demo.png",
+              "scripts/build-zipapp.sh",
+              ".github/workflows/release.yml",
               "tests/test_schema.py",
           ):
               assert any(name.endswith(required) for name in sdist_names), required

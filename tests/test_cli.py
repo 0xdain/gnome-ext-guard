@@ -20,13 +20,9 @@ class CliTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.temp.cleanup()
 
-    def test_parser_requires_a_command(self) -> None:
-        with (
-            unittest.mock.patch("sys.stderr", new_callable=io.StringIO),
-            self.assertRaises(SystemExit) as context,
-        ):
-            build_parser().parse_args([])
-        self.assertEqual(context.exception.code, 2)
+    def test_parser_allows_no_command_for_quick_start(self) -> None:
+        args = build_parser().parse_args([])
+        self.assertIsNone(args.command)
 
     def test_parser_accepts_documented_options(self) -> None:
         parser = build_parser()
@@ -36,9 +32,21 @@ class CliTests(unittest.TestCase):
         )
         self.assertTrue(parser.parse_args(["guard", "--dry-run"]).dry_run)
         self.assertTrue(parser.parse_args(["sync", "--dry-run"]).dry_run)
+        self.assertTrue(parser.parse_args(["snapshots", "--json"]).json)
         restore = parser.parse_args(["restore", "20261230T120000000000Z-aaaaaa", "--dry-run"])
         self.assertEqual(restore.snapshot, "20261230T120000000000Z-aaaaaa")
         self.assertTrue(restore.dry_run)
+
+    def test_invalid_command_shows_next_command_hint(self) -> None:
+        stderr = io.StringIO()
+        with (
+            unittest.mock.patch("sys.stderr", stderr),
+            self.assertRaises(SystemExit) as context,
+        ):
+            build_parser().parse_args(["nope"])
+        self.assertEqual(context.exception.code, 2)
+        self.assertIn("Try 'gnome-ext-guard --help' for usage.", stderr.getvalue())
+        self.assertIn("invalid choice", stderr.getvalue())
 
     def test_invalid_target_returns_two_without_traceback(self) -> None:
         code = main(["check", "--target", "not-a-version"], runtime=self.runtime)

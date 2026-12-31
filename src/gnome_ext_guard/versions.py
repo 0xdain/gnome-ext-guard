@@ -28,7 +28,8 @@ def normalize_target(value: str) -> str:
     match = _VERSION_RE.fullmatch(text)
     if not match:
         raise VersionError(
-            f"invalid GNOME Shell version {value!r}; expected a number such as 52, 52.1, or 3.38"
+            f"invalid GNOME Shell version {value!r}; expected a number such as 52, 52.1, or 3.38 "
+            "(example: --target 52)"
         )
     major = int(match.group(1))
     minor_text = match.group(2)

@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import TextIO
 
 from .models import EgoResult
+
+
+def styled(text: str, code: str, enabled: bool) -> str:
+    """Wrap text in a single ANSI SGR sequence when color output is enabled."""
+
+    if not enabled or not code:
+        return text
+    return f"\x1b[{code}m{text}\x1b[0m"
 
 
 def truncate(text: str, limit: int) -> str:
@@ -26,8 +34,14 @@ def render_table(
     *,
     max_widths: Sequence[int] | None = None,
     color: bool = False,
+    colorize: Callable[[int, int, str], str | None] | None = None,
 ) -> str:
-    """Render a deterministic plain-text table with two spaces between columns."""
+    """Render a deterministic plain-text table with two spaces between columns.
+
+    ``colorize(row_index, column_index, cell)`` may return an ANSI SGR code for
+    a body cell. Padding is applied before styling, so color never affects
+    column alignment.
+    """
 
     width_count = len(headers)
     if max_widths is None:
@@ -44,17 +58,19 @@ def render_table(
             )
         )
 
-    def format_row(cells: Sequence[str]) -> str:
-        return "  ".join(cell.ljust(widths[index]) for index, cell in enumerate(cells)).rstrip()
+    def format_row(cells: Sequence[str], row_index: int | None = None) -> str:
+        formatted: list[str] = []
+        for index, cell in enumerate(cells):
+            padded = cell.ljust(widths[index])
+            code = colorize(row_index, index, cell) if colorize and row_index is not None else None
+            formatted.append(styled(padded, code or "", bool(code)))
+        return "  ".join(formatted).rstrip()
 
-    lines = [format_row([header.upper() for header in headers])]
+    header_line = format_row([header.upper() for header in headers])
+    lines = [styled(header_line, "1", color)]
     lines.append("  ".join("-" * width for width in widths))
-    lines.extend(format_row(row) for row in cleaned_rows)
-    table = "\n".join(lines)
-    if color:
-        header_line, rest = table.split("\n", 1)
-        table = f"\x1b[1m{header_line}\x1b[0m\n{rest}"
-    return table
+    lines.extend(format_row(row, row_index) for row_index, row in enumerate(cleaned_rows))
+    return "\n".join(lines)
 
 
 def write_json(stream: TextIO, payload: object) -> None:

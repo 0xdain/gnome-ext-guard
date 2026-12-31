@@ -23,7 +23,7 @@ def require_live_state(runtime: Runtime) -> LiveState:
         detail = state.detail or "GNOME Shell did not respond"
         raise PreflightError(
             "cannot inspect enabled extensions without a reachable GNOME session "
-            f"({detail}). Run this from your GNOME desktop session."
+            f"({detail}). Open a terminal in your GNOME desktop session and run the command again."
         )
     return state
 

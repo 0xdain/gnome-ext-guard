@@ -17,7 +17,7 @@ from ..models import (
     ShellVersion,
     VersionValidationState,
 )
-from ..render import ego_cell, plural, render_table, tri_yes_no, write_json
+from ..render import ego_cell, plural, render_table, styled, tri_yes_no, write_json
 from ..runtime import Runtime, warn
 from ..state import isoformat_z
 from .common import RISKY_STATUSES, parse_target, pending_description, status_label
@@ -252,11 +252,24 @@ def _render_check(
                     "yes" if assessment.guarded else "-",
                 ]
             )
+        status_colors = {
+            "compatible": "32",
+            "update_available": "33",
+            "incompatible": "31",
+            "unknown": "35",
+        }
+
+        def colorize(row_index: int, column_index: int, _cell: str) -> str | None:
+            if not runtime.color or column_index != 6:
+                return None
+            return status_colors.get(assessments[row_index].status)
+
         table = render_table(
             ["Name", "UUID", "Scope", "Enabled", "Local", "EGO", "Status", "Guard"],
             rows,
             max_widths=[34, 46, 6, 7, 5, 12, 16, 5],
             color=runtime.color,
+            colorize=colorize,
         )
         out.write(table + "\n")
 
@@ -279,10 +292,11 @@ def _render_check(
         out.write("\n" + summary + ".\n")
 
     if findings:
-        out.write(
+        action = (
             f"\nAction needed: {plural(len(findings), 'enabled user extension')} "
             f"{'is' if len(findings) == 1 else 'are'} not compatible with GNOME Shell {target}.\n"
         )
+        out.write(styled(action, "1;33", runtime.color))
         out.write(f"Run: gnome-ext-guard guard --target {target} --dry-run\n")
     elif assessments:
         out.write(f"\nNo enabled user extension is known to need action for target {target}.\n")

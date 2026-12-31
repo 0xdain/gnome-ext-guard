@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Test, build, and publish release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+
+      - name: Build sdist and wheel
+        run: |
+          python -m pip install build
+          python -m build
+
+      - name: Build standalone zipapp
+        run: scripts/build-zipapp.sh
+
+      - name: Verify release artifacts
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          CLI_VERSION="$(dist/gnome-ext-guard --version | awk '{print $2}')"
+          if [ "$TAG_VERSION" != "$CLI_VERSION" ]; then
+            echo "Tag version $TAG_VERSION does not match CLI version $CLI_VERSION" >&2
+            exit 1
+          fi
+          dist/gnome-ext-guard --help >/dev/null
+          python - <<'PY'
+          import glob
+          import zipfile
+
+          wheel = glob.glob("dist/*.whl")[0]
+          names = zipfile.ZipFile(wheel).namelist()
+          forbidden = ("contrib/", "tests/", "docs/")
+          assert not any(
+              name.startswith(forbidden) or name.endswith((".hook", "PKGBUILD", ".png"))
+              for name in names
+          ), names
+          print(f"wheel clean: {len(names)} entries")
+          PY
+
+      - name: Generate SHA256SUMS
+        run: |
+          cd dist
+          sha256sum gnome_ext_guard-*.tar.gz gnome_ext_guard-*.whl gnome-ext-guard > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/gnome_ext_guard-*.tar.gz \
+            dist/gnome_ext_guard-*.whl \
+            dist/gnome-ext-guard \
+            dist/SHA256SUMS \
+            --title "gnome-ext-guard $GITHUB_REF_NAME" \
+            --generate-notes

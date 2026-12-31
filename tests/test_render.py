@@ -9,6 +9,7 @@ from gnome_ext_guard.render import (
     ego_cell,
     plural,
     render_table,
+    styled,
     tri_yes_no,
     truncate,
     write_json,
@@ -45,9 +46,31 @@ class RenderTests(unittest.TestCase):
         )
         self.assertNotIn("\x1b[", table)
 
-    def test_color_only_styles_header(self) -> None:
+    def test_color_only_styles_header_by_default(self) -> None:
         table = render_table(["A"], [["x"]], color=True)
         self.assertTrue(table.startswith("\x1b[1mA\x1b[0m"))
+
+    def test_colorize_styles_selected_cells_without_changing_alignment(self) -> None:
+        colored = render_table(
+            ["Name", "Status", "Guard"],
+            [["alpha", "ok", "-"], ["beta", "bad", "yes"]],
+            colorize=lambda row, column, _cell: (
+                "32" if (row, column) == (0, 1) else ("31" if (row, column) == (1, 1) else None)
+            ),
+        )
+        plain = render_table(
+            ["Name", "Status", "Guard"],
+            [["alpha", "ok", "-"], ["beta", "bad", "yes"]],
+        )
+        self.assertIn("\x1b[32mok    \x1b[0m", colored)
+        self.assertIn("\x1b[31mbad   \x1b[0m", colored)
+        self.assertEqual(
+            colored.replace("\x1b[32m", "").replace("\x1b[31m", "").replace("\x1b[0m", ""),
+            plain,
+        )
+        self.assertEqual(styled("hello", "1;33", True), "\x1b[1;33mhello\x1b[0m")
+        self.assertEqual(styled("hello", "1;33", False), "hello")
+        self.assertEqual(styled("hello", "", True), "hello")
 
     def test_helpers(self) -> None:
         self.assertEqual(plural(1, "key"), "1 key")
