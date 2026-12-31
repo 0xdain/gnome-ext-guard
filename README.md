@@ -4,23 +4,24 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/0xdain/gnome-ext-guard)](https://github.com/0xdain/gnome-ext-guard/releases)
 
-GNOME updates break extensions. This tool checks compatibility against
-extensions.gnome.org, backs up settings, disables broken ones before updating,
-and turns them back on later. Works on Arch/CachyOS, Fedora, and Ubuntu/Debian;
-needs Python 3.10 or newer and no third-party packages.
+GNOME updates break extensions. This tool checks installed metadata and
+extensions.gnome.org, backs up settings, disables incompatible ones before
+updating, and turns them back on later. Works on Arch/CachyOS, Fedora, and
+Ubuntu/Debian; needs Python 3.10 or newer and no third-party packages.
 
 ![gnome-ext-guard check --target 52](docs/demo.png)
 
-*Real `check --target 52` output. Save a new capture to `docs/demo.png` to refresh it.*
+*Real `check --target 52` output on GNOME Shell 51.2.*
 
 ## Install
+Pick one:
 
 ```sh
 # pipx (isolated install)
 pipx install git+https://github.com/0xdain/gnome-ext-guard.git
 # uv
 uv tool install git+https://github.com/0xdain/gnome-ext-guard.git
-# standalone executable from Releases (needs python3)
+# standalone executable from Releases (needs python3; SHA256SUMS is on the Releases page)
 mkdir -p ~/.local/bin
 curl -fLo ~/.local/bin/gnome-ext-guard \
   https://github.com/0xdain/gnome-ext-guard/releases/latest/download/gnome-ext-guard
@@ -31,8 +32,7 @@ chmod +x ~/.local/bin/gnome-ext-guard  # keep ~/.local/bin on your PATH
 template using standard Python packaging. Fill in its `TODO` tag and SHA-256 with
 `updpkgsums`; there is no AUR package yet.
 
-Run `gnome-ext-guard` with no arguments to see your GNOME version, extension
-count, and main commands.
+Run `gnome-ext-guard` with no arguments to see your setup and main commands.
 
 ## 3-Command workflow
 
@@ -43,10 +43,9 @@ gnome-ext-guard check              # pending pacman gnome-shell update, or the r
 gnome-ext-guard check --target 52  # check a specific version
 ```
 
-`check` exits `1` when an enabled user extension needs attention. Add `--json`
-for scripts.
+`check` exits `1` when an enabled user extension needs attention. Add `--json` for scripts.
 
-### 2. Back up and disable broken extensions
+### 2. Back up and disable incompatible extensions
 
 ```sh
 gnome-ext-guard guard --target 52 --dry-run   # preview only
@@ -61,7 +60,7 @@ are touched; system and already-disabled extensions are left alone.
 
 ```sh
 gnome-ext-guard sync --dry-run   # preview
-gnome-ext-guard sync             # re-enable extensions that now support GNOME
+gnome-ext-guard sync             # re-enable extensions that now support the running GNOME version
 ```
 
 ### Snapshots and restore
@@ -77,6 +76,7 @@ Snapshots are checksummed. `restore` will not re-enable a user extension that is
 incompatible with the running GNOME Shell; `sync` can enable it later.
 
 ## Uninstall
+Pick one:
 
 ```sh
 pipx uninstall gnome-ext-guard
